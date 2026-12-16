@@ -31,8 +31,8 @@ A second launch prints `Shockwave is already running!` and exits. A Windows mute
 Requirements:
 
 - Windows 10 or 11
-- Python 3.12
-- Git, optional
+- Python 3.12+
+- Git (needed to install the `onnx-asr` dependency from GitHub)
 
 ```bat
 git clone https://github.com/dzamwave/shockwave.git
@@ -98,11 +98,11 @@ The built-in defaults differ from the values shipped in `config.example.ini`.
 | `[Recording]` | `hotkey` | `ctrl+space` | `ctrl+space` | Global hotkey |
 | `[Recording]` | `max_record_seconds` | `180` | `180` | Automatic stop, in seconds |
 | `[Recording]` | `warn_record_seconds` | `150` | `150` | Red radar warning |
-| `[Recognition]` | `ru_recognition_model` | `gigaam-v3-e2e-rnnt` | `gigaam-v3-e2e-rnnt` | GigaAM model for the `ru` radio button |
+| `[Recognition]` | `ru_recognition_model` | `gigaam-v4-e2e-rnnt` | `<gigaam-v4-e2e-rnnt>` | GigaAM model for the `ru` radio button |
 | `[Recognition]` | `multi_recognition_model` | `nemo-parakeet-tdt-0.6b-v3` | `nemo-parakeet-tdt-0.6b-v3` | Parakeet or Whisper model for the `multi` radio button |
 | `[Recognition]` | `recognition_mode` | `ru` | `ru` | `ru` or `multi`; the radio buttons save this |
 | `[Recognition]` | `whisper_language` | `en` | `en` | Language passed to Whisper; `auto` detects it |
-| `[Recognition]` | `gigaam_quantization` | `int8` | `int8` | `int8` or `float32` |
+| `[Recognition]` | `gigaam_quantization` | `int8` | `int8` | `int8` or `float32` for GigaAM and Parakeet |
 | `[Recognition]` | `onnx_optimize_memory` | `true` | `true` | Keep ONNX from reserving a large arena |
 | `[Recognition]` | `model_idle_timeout` | `300` | `300` | Idle seconds before unloading; `0` disables it |
 | `[Wake]` | `wake_word` | `shockwave` | `<shockwave>` | Trigger phrase; replace the placeholder |
@@ -135,12 +135,12 @@ Use a modifier plus a key, such as `ctrl+space`, `alt+space`, `ctrl+alt+f8`, or 
 
 ### Speech models
 
-- **GigaAM** (`gigaam-v3-e2e-rnnt`) is the model for the `ru` radio button. Set it with `ru_recognition_model`. It uses ONNX Runtime on CPU. `int8` is smaller; `float32` is full precision. It ignores `whisper_language`.
-- **Parakeet** (`nemo-parakeet-tdt-0.6b-v3`) is the default model for the `multi` radio button. Set it with `multi_recognition_model`. A Whisper name in the same setting selects Whisper instead. A GigaAM name there is rejected and Parakeet is used.
+- **GigaAM v4** (`gigaam-v4-e2e-rnnt`, default) is the model for the `ru` radio button. Set it with `ru_recognition_model`. It uses ONNX Runtime on CPU and transcribes Russian and English with punctuation and casing. `gigaam-v4-e2e-ctc` and GigaAM v3 names such as `gigaam-v3-e2e-rnnt` are also accepted. `int8` is smaller; `float32` is full precision. It ignores `whisper_language`.
+- **Parakeet** (`nemo-parakeet-tdt-0.6b-v3`) is the default model for the `multi` radio button. Set it with `multi_recognition_model`. It uses ONNX Runtime on CPU. A Whisper name in the same setting selects Whisper instead. A GigaAM name there is rejected and Parakeet is used.
 - **Whisper** (`large-v3-turbo`) is the multilingual option for `multi`. It uses faster-whisper on CPU in `int8`. Set `whisper_language` to a language code, or `auto` to detect the spoken language. GigaAM and Parakeet ignore it.
 - Known Whisper downloads are `large-v3-turbo`, `large-v3`, `medium`, `small`, `base`, and `tiny`. An older `speech_recognition_model`, or an `engine` plus `whisper_model` pair, is still read when the two new lines are absent.
 - The selected model loads on the first recording, not at startup. Loading begins in the background when recording starts. After `model_idle_timeout` idle seconds it is unloaded; `0` keeps it loaded. Switching the radio button changes the selected mode; the previous model is unloaded lazily when the next recording needs it.
-- Long GigaAM and Parakeet recordings are split at pauses when the Silero VAD model is available. If VAD is unavailable, Shockwave processes the whole recording. Weights are stored under `models\whisper`, `models\gigaam`, `models\parakeet`, `models\vad`, `models\vosk-model-small-ru`, and `models\vosk-model-small-en-us`.
+- Long GigaAM and Parakeet recordings are split at pauses when the Silero VAD model is available. If VAD is unavailable, Shockwave processes the whole recording. Weights are stored under `models\gigaam-v4` (GigaAM v4), `models\gigaam` (GigaAM v3), `models\whisper`, `models\parakeet`, `models\vad`, `models\vosk-model-small-ru`, and `models\vosk-model-small-en-us`.
 
 ### Wake word
 
@@ -177,16 +177,15 @@ Processing order:
 LLM steps:
 
 - No processing mode selected: the transcript is copied unchanged.
-- `LLM norm`: punctuation and technical terminology.
+- `LLM norm`: punctuation and technical terminology. It runs only when no other text mode is selected.
 - `AI task`: a structured prompt in the spoken language. Shockwave does not answer the request.
 - `to EN`: an English translation.
 - `AI task` + `to EN`: one request produces `AI task (EN)`.
 - `mk Post`: one social-media post in the spoken language. Shockwave does not add facts the speaker did not say.
 - `mk Post` + `to EN`: one request writes that post in English.
 - `Idea`: a draft with a hook, a cleaned-up first-person summary, and possible directions to develop. The author's language and voice are preserved.
-- `LLM norm` + `Idea`: one request, idea structuring only. `LLM norm` is not run.
-- `Idea` + `to EN`: one request produces the idea draft in English. `LLM norm` is not run.
-- `LLM norm` + `Idea` + `to EN`: one request, the same English idea draft. `LLM norm` is not run.
+- `Idea` + `to EN`: one request produces the idea draft in English.
+- When `LLM norm` is combined with `to EN`, `AI task`, `Idea`, or `mk Post`, it does not add a separate request: the combined prompt handles punctuation.
 
 `Idea`, `AI task`, and `mk Post` cannot be active together. Enabling one turns the others off. If more than one is set at startup, `mk Post` is turned off first, then `AI task` yields to `Idea`.
 
