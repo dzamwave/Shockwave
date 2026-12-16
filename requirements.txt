@@ -7,7 +7,7 @@ numpy
 scipy
 faster-whisper
 onnxruntime
-onnx-asr
+onnx-asr @ git+https://github.com/istupakov/onnx-asr.git
 huggingface-hub
 pillow
 av

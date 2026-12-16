@@ -98,13 +98,13 @@ class ModelSettingsTests(unittest.TestCase):
         reloaded = self.reload_config()
         self.assertEqual(reloaded.MULTI_ENGINE, "whisper")
         self.assertEqual(reloaded.WHISPER_MODEL, "small")
-        self.assertEqual(reloaded.RU_MODEL, "gigaam-v3-e2e-rnnt")
+        self.assertEqual(reloaded.RU_MODEL, "gigaam-v4-e2e-rnnt")
 
     def test_missing_engine_uses_gigaam_and_parakeet(self):
         self.ini.write_text("[Recognition]\nwhisper_language = ru\n", encoding="utf-8")
         reloaded = self.reload_config()
         self.assertEqual(reloaded.RU_ENGINE, "gigaam")
-        self.assertEqual(reloaded.RU_MODEL, "gigaam-v3-e2e-rnnt")
+        self.assertEqual(reloaded.RU_MODEL, "gigaam-v4-e2e-rnnt")
         self.assertEqual(reloaded.MULTI_ENGINE, "parakeet")
         self.assertEqual(reloaded.MULTI_MODEL, "nemo-parakeet-tdt-0.6b-v3")
         self.assertEqual(reloaded.WHISPER_LANGUAGE, "ru")
@@ -152,6 +152,39 @@ class ModelSettingsTests(unittest.TestCase):
         ):
             (target / name).write_bytes(b"fictional")
         self.assertTrue(self.manager.is_gigaam_downloaded())
+
+    def test_gigaam_v4_readiness_requires_int8_parts_and_vocab(self):
+        self.config.STT_ENGINE = "gigaam"
+        self.config.GIGAAM_MODEL = "gigaam-v4-e2e-rnnt"
+        self.config.GIGAAM_QUANTIZATION = "int8"
+        target = pathlib.Path(self.config.GIGAAM_DIR)
+        target.mkdir(parents=True)
+        self.assertFalse(self.manager.is_gigaam_downloaded())
+        for name in (
+            "v4_rnnt_encoder.int8.onnx",
+            "v4_rnnt_e2e_decoder.int8.onnx",
+            "v4_rnnt_e2e_joint.int8.onnx",
+            "v4_rnnt_e2e_vocab.txt",
+        ):
+            (target / name).write_bytes(b"fictional")
+        self.assertTrue(self.manager.is_gigaam_downloaded())
+
+    def test_gigaam_v4_uses_separate_folder_and_v4_repo(self):
+        self.ini.write_text("[Recognition]\nru_recognition_model = gigaam-v4-e2e-rnnt\n", encoding="utf-8")
+        v4_cfg = self.reload_config()
+        self.assertTrue(v4_cfg.GIGAAM_DIR.endswith("gigaam-v4"))
+
+        self.ini.write_text("[Recognition]\nru_recognition_model = gigaam-v3-e2e-rnnt\n", encoding="utf-8")
+        v3_cfg = self.reload_config()
+        self.assertTrue(v3_cfg.GIGAAM_DIR.endswith("gigaam"))
+
+        calls = []
+        with patch.object(self.manager, "snapshot_download", side_effect=lambda **kw: calls.append(kw)):
+            self.manager.download_gigaam_direct("gigaam-v4-e2e-rnnt", quant="int8")
+            self.manager.download_gigaam_direct("gigaam-v3-e2e-rnnt", quant="int8")
+        self.assertEqual(calls[0]["repo_id"], "istupakov/gigaam-v4-onnx")
+        self.assertIn("v4_rnnt_e2e_vocab.txt", calls[0]["allow_patterns"])
+        self.assertEqual(calls[1]["repo_id"], "istupakov/gigaam-v3-onnx")
 
     def test_gigaam_transcription_uses_recognize(self):
         calls = []
@@ -366,7 +399,7 @@ class RecognitionModeTests(ModelSettingsTests):
         self.assertEqual(reloaded.MULTI_ENGINE, "whisper")
         self.assertEqual(reloaded.MULTI_MODEL, "large-v3-turbo")
         self.assertEqual(reloaded.WHISPER_LANGUAGE, "en")
-        self.assertEqual(reloaded.RU_MODEL, "gigaam-v3-e2e-rnnt")
+        self.assertEqual(reloaded.RU_MODEL, "gigaam-v4-e2e-rnnt")
 
     def test_gigaam_name_is_rejected_for_multi(self):
         self.ini.write_text(
@@ -380,7 +413,7 @@ class RecognitionModeTests(ModelSettingsTests):
     def test_old_single_model_line_still_fills_the_matching_side(self):
         self.ini.write_text("[Recognition]\nspeech_recognition_model = small\n", encoding="utf-8")
         reloaded = self.reload_config()
-        self.assertEqual(reloaded.RU_MODEL, "gigaam-v3-e2e-rnnt")
+        self.assertEqual(reloaded.RU_MODEL, "gigaam-v4-e2e-rnnt")
         self.assertEqual(reloaded.MULTI_MODEL, "small")
 
     def test_unknown_mode_falls_back_to_russian(self):

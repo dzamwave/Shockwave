@@ -82,7 +82,6 @@ GLOSSARY_PATH = _find_file("glossary.txt")
 
 os.makedirs(MODELS_DIR, exist_ok=True)
 WHISPER_DIR = os.path.join(MODELS_DIR, "whisper")
-GIGAAM_DIR = os.path.join(MODELS_DIR, "gigaam")
 PARAKEET_DIR = os.path.join(MODELS_DIR, "parakeet")
 VAD_DIR = os.path.join(MODELS_DIR, "vad")
 
@@ -266,7 +265,7 @@ _LEGACY_MODEL = get_setting(
 _LEGACY_ENGINE = get_setting("Recognition", "engine", "STT_ENGINE", default="", allow_empty=True).strip().lower()
 _LEGACY_WHISPER = get_setting("Recognition", "whisper_model", "WHISPER_MODEL", default="", allow_empty=True).strip()
 _PARAKEET_NAME = "nemo-parakeet-tdt-0.6b-v3"
-_GIGAAM_NAME = "gigaam-v3-e2e-rnnt"
+_GIGAAM_NAME = "gigaam-v4-e2e-rnnt"
 
 def _named_model(key, fallback):
     value = get_setting("Recognition", key, key.upper(), default="", allow_empty=True).strip().lower()
@@ -300,8 +299,15 @@ RECOGNITION_MODE = get_setting(
 if RECOGNITION_MODE not in ("ru", "multi"):
     print(f"[Config] Unknown recognition_mode '{RECOGNITION_MODE}'. Using ru.")
     RECOGNITION_MODE = "ru"
+def gigaam_dir_for(model_name: str) -> str:
+    name = str(model_name).strip().lower()
+    if name.startswith("gigaam-v4"):
+        return os.path.join(MODELS_DIR, "gigaam-v4")
+    return os.path.join(MODELS_DIR, "gigaam")
+
 STT_ENGINE = RU_ENGINE
 GIGAAM_MODEL = RU_MODEL
+GIGAAM_DIR = gigaam_dir_for(GIGAAM_MODEL)
 GIGAAM_MODEL_PATH = ""
 GIGAAM_QUANTIZATION = get_setting("Recognition", "gigaam_quantization", "GIGAAM_QUANTIZATION", default="int8", allow_empty=True).lower()
 if GIGAAM_QUANTIZATION in ("", "none", "fp32"):

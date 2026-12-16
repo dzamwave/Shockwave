@@ -40,10 +40,35 @@ def is_vad_downloaded():
     names = ("silero_vad.onnx", "silero_vad.int8.onnx", "model.onnx", "model_int8.onnx")
     return any(path.is_file() and path.stat().st_size and path.name in names for path in folder.rglob("*.onnx"))
 
+def _gigaam_v4_patterns(model_name, quant):
+    model = re.fullmatch(r"gigaam-v4(-e2e)?-(ctc|rnnt)", model_name.lower())
+    if not model:
+        return None
+    suffix = "" if quant in ("", "float32") else "?" + quant
+    e2e, architecture = model.groups()
+    head = "_e2e" if e2e else ""
+    if architecture == "ctc":
+        return [f"v4_ctc{suffix}.onnx", f"v4_ctc{head}_vocab.txt"]
+    return [
+        f"v4_rnnt_encoder{suffix}.onnx",
+        f"v4_rnnt{head}_decoder{suffix}.onnx",
+        f"v4_rnnt{head}_joint{suffix}.onnx",
+        f"v4_rnnt{head}_vocab.txt",
+    ]
+
 def _onnx_model_ready(target_dir, model_name, quant):
     folder = Path(target_dir)
     if not folder.is_dir():
         return False
+    v4_patterns = _gigaam_v4_patterns(model_name, quant)
+    if v4_patterns is not None:
+        for pattern in v4_patterns:
+            matches = list(folder.glob(pattern))
+            if not matches and pattern.endswith(".onnx"):
+                matches = list(folder.glob(pattern[:-5] + ".ort"))
+            if len(matches) != 1 or not matches[0].is_file() or not matches[0].stat().st_size:
+                return False
+        return True
     model = re.fullmatch(r"gigaam-v[23](-e2e)?-(ctc|rnnt)", model_name.lower())
     if model:
         suffix = "" if quant in ("", "float32") else "?" + quant
@@ -79,18 +104,23 @@ def download_whisper_direct(whisper_model):
     )
 
 def download_gigaam_direct(gigaam_model, quant="int8"):
-    repo_id = "istupakov/gigaam-v3-onnx"
+    v4_patterns = _gigaam_v4_patterns(gigaam_model, quant)
+    if v4_patterns is not None:
+        repo_id = "istupakov/gigaam-v4-onnx"
+        patterns = ["config.json"] + [p.replace("?", ".") for p in v4_patterns]
+    else:
+        repo_id = "istupakov/gigaam-v3-onnx"
+        patterns = ["*.json", "*.txt"]
+        if quant == "int8":
+            patterns.append("*int8*")
+        else:
+            patterns.append("*.onnx")
+
     target_dir = config.GIGAAM_MODEL_PATH if config.GIGAAM_MODEL_PATH else config.GIGAAM_DIR
     os.makedirs(target_dir, exist_ok=True)
 
     q_str = f" ({quant})" if quant else ""
     print(f"\nDownloading GigaAM ({gigaam_model}{q_str}) directly into {target_dir}...")
-
-    patterns = ["*.json", "*.txt"]
-    if quant == "int8":
-        patterns.append("*int8*")
-    else:
-        patterns.append("*.onnx")
 
     snapshot_download(
         repo_id=repo_id,
