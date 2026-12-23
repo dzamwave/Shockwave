@@ -3,7 +3,7 @@
 > **Local path:** `C:\Users\dzam\Desktop\VibeCoding\Shockwave`<br>
 > **Stack:** Python 3.12+, ONNX Runtime (`onnx-asr`), GigaAM v4/v3, Parakeet, Faster-Whisper, Vosk, SoundDevice, Win32 API (`RegisterHotKey`), Tkinter, PyInstaller<br>
 > **Interpreter:** `.\venv\Scripts\python.exe`<br>
-> **Application version:** `1.3.0`<br>
+> **Application version:** `1.4.0`<br>
 > **Configuration:** `config/config.ini` (required working file, gitignored), `config/config.example.ini` (template with `<placeholders>`), `config/prompts/*.md` (system prompts)
 
 ---

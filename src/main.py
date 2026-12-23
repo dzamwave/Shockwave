@@ -64,7 +64,7 @@ class WinVoiceApp:
         icon_path = config.get_resource_path(os.path.join("icons", "icon.ico"))
         self.tray = SystemTrayManager(
             icon_path=icon_path,
-            tooltip=f"Shockwave v{getattr(config, 'APP_VERSION', '1.3.0')}",
+            tooltip=f"Shockwave v{getattr(config, 'APP_VERSION', '1.4.0')}",
             on_quit=self.quit_app,
             on_show_widget=self.show_widget_topmost
         )
@@ -104,7 +104,7 @@ class WinVoiceApp:
         source_dir = os.path.dirname(os.path.abspath(__file__))
         glossary_display = os.path.relpath(glossary_path, source_dir) if glossary_path else "glossary.txt"
         settings_display = os.path.relpath(getattr(config, "CONFIG_INI_PATH", "config/config.ini"), source_dir)
-        self._startup_line("Shockwave version", getattr(config, "APP_VERSION", "1.3.0"))
+        self._startup_line("Shockwave version", getattr(config, "APP_VERSION", "1.4.0"))
         self._startup_line("Settings are read from", settings_display)
         self._startup_line("Speech Recognition Model", speech_model)
         self._startup_line("WakeWord Model", os.path.basename(getattr(config, "VOSK_DIR", "")))

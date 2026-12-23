@@ -1,6 +1,6 @@
 # Shockwave — Setup & User Guide
 
-Version 1.3.0. Windows only.
+Version 1.4.0. Windows only.
 
 Shockwave is a background dictation tool. Speech is recognized locally. The result is copied to the clipboard, and can optionally be pasted into the window that currently has the input focus.
 
@@ -14,7 +14,7 @@ There are three ways to record:
 
 ## Quick start (no Python required)
 
-1. Download the latest `Shockwave-v1.3.0-Windows-x64.zip` from [GitHub Releases](https://github.com/dzamwave/shockwave/releases).
+1. Download the latest `Shockwave-v1.4.0-Windows-x64.zip` from [GitHub Releases](https://github.com/dzamwave/shockwave/releases).
 2. Extract it to any folder, for example `C:\Shockwave`.
 3. Edit `config\config.ini`. The packaged release already contains a working file; the template is `config\config.example.ini`.
 4. Run `Shockwave.exe` from the `Shockwave` folder. The executable is not placed directly in `dist`.
